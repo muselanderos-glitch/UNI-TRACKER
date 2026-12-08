@@ -2,7 +2,7 @@
   "name": "UnADM Tracker",
   "short_name": "UnADM",
   "description": "Gestor de tareas UnADM",
-  "start_url": "/index.html",
+  "start_url": "/UNI-TRACKER/",
   "display": "standalone",
   "background_color": "#004669",
   "theme_color": "#004669",
