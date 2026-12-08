@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#004669">
+<title>UnADM Tracker</title>
+<link rel="manifest" href="manifest.json">
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+</script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, Roboto, sans-serif; }
+  body { background: #f4f6f8; color: #222; padding-bottom: 80px; }
+  header { background: #004669; color: white; padding: 16px; position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+  header h1 { font-size: 18px; }
+  header p { font-size: 12px; opacity: 0.8; }
+  .container { padding: 12px; }
+  .card { background: white; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .asignatura-header { display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+  .asignatura-header h2 { font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .color-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .progress-bar { height: 6px; background: #e5e7eb; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  .progress-fill { height: 100%; background: #10b981; transition: width 0.3s; }
+  .progress-text { font-size: 11px; color: #6b7280; margin-top: 4px; }
+  .unidad { border-top: 1px solid #e5e7eb; padding-top: 10px; margin-top: 10px; }
+  .unidad-title { font-size: 13px; font-weight: 600; color: #004669; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .actividad { background: #f9fafb; padding: 10px; border-radius: 8px; margin-bottom: 6px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+  .actividad-info { flex: 1; }
+  .actividad-title { font-weight: 500; }
+  .actividad-meta { font-size: 11px; color: #6b7280; margin-top: 2px; }
+  .badge { padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 600; color: white; }
+  .badge-foro { background: #6366f1; }
+  .badge-evidencia { background: #f59e0b; }
+  .badge-examen { background: #ef4444; }
+  .estado { font-size: 11px; padding: 3px 8px; border-radius: 6px; cursor: pointer; border: none; font-weight: 600; }
+  .estado-pendiente { background: #fee2e2; color: #991b1b; }
+  .estado-proceso { background: #fef3c7; color: #92400e; }
+  .estado-entregado { background: #d1fae5; color: #065f46; }
+  .btn { background: #004669; color: white; border: none; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn-danger { background: #ef4444; font-size: 11px; padding: 4px 8px; }
+  .fab { position: fixed; bottom: 20px; right: 20px; background: #10b981; color: white; width: 56px; height: 56px; border-radius: 50%; border: none; font-size: 28px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); cursor: pointer; z-index: 20; }
+  .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
+  .modal.active { display: flex; }
+  .modal-content { background: white; padding: 20px; border-radius: 12px; width: 100%; max-width: 400px; max-height: 90vh; overflow-y: auto; }
+  .modal-content h3 { margin-bottom: 14px; color: #004669; }
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #374151; }
+  .form-group input, .form-group select { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; }
+  .form-actions { display: flex; gap: 8px; margin-top: 16px; }
+  .form-actions button { flex: 1; }
+  .btn-secondary { background: #6b7280; }
+  .empty { text-align: center; padding: 30px; color: #9ca3af; font-size: 13px; }
+  .delete-asig { background: none; border: none; color: #ef4444; font-size: 18px; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎓 UnADM Tracker</h1>
+  <p id="fecha-hoy"></p>
+</header>
+
+<div class="container" id="app"></div>
+
+<button class="fab" onclick="abrirModalAsignatura()">+</button>
+
+<div class="modal" id="modal-asignatura">
+  <div class="modal-content">
+    <h3>Nueva Asignatura</h3>
+    <div class="form-group">
+      <label>Nombre</label>
+      <input type="text" id="asig-nombre" placeholder="Ej. Desarrollo de Software">
+    </div>
+    <div class="form-group">
+      <label>Color</label>
+      <input type="color" id="asig-color" value="#004669">
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-secondary" onclick="cerrarModal('modal-asignatura')">Cancelar</button>
+      <button class="btn" onclick="guardarAsignatura()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal-actividad">
+  <div class="modal-content">
+    <h3>Nueva Actividad</h3>
+    <input type="hidden" id="act-asig-id">
+    <input type="hidden" id="act-unidad-num">
+    <div class="form-group">
+      <label>Título</label>
+      <input type="text" id="act-titulo" placeholder="Ej. Foro Unidad 1">
+    </div>
+    <div class="form-group">
+      <label>Tipo</label>
+      <select id="act-tipo">
+        <option value="foro">Foro</option>
+        <option value="evidencia">Evidencia</option>
+        <option value="examen">Examen</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Fecha límite</label>
+      <input type="date" id="act-fecha">
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-secondary" onclick="cerrarModal('modal-actividad')">Cancelar</button>
+      <button class="btn" onclick="guardarActividad()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let data = JSON.parse(localStorage.getItem('unadm_data')) || { asignaturas: [] };
+
+function guardar() {
+  localStorage.setItem('unadm_data', JSON.stringify(data));
+  render();
+}
+
+document.getElementById('fecha-hoy').textContent = 
+  new Date().toLocaleDateString('es-MX', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+
+function render() {
+  const app = document.getElementById('app');
+  if (data.asignaturas.length === 0) {
+    app.innerHTML = '<div class="empty">📚 Agrega tu primera asignatura con el botón +</div>';
+    return;
+  }
+  app.innerHTML = data.asignaturas.map(asig => {
+    const totalActs = asig.unidades.reduce((s,u) => s + u.actividades.length, 0);
+    const entregadas = asig.unidades.reduce((s,u) => s + u.actividades.filter(a => a.estado === 'entregado').length, 0);
+    const porcentaje = totalActs ? Math.round((entregadas/totalActs)*100) : 0;
+    
+    return `
+      <div class="card">
+        <div class="asignatura-header">
+          <h2><span class="color-dot" style="background:${asig.color}"></span>${asig.nombre}</h2>
+          <button class="delete-asig" onclick="eliminarAsignatura('${asig.id}')" title="Eliminar">🗑️</button>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${porcentaje}%"></div></div>
+        <div class="progress-text">${entregadas} de ${totalActs} actividades entregadas (${porcentaje}%)</div>
+        
+        ${asig.unidades.map(u => `
+          <div class="unidad">
+            <div class="unidad-title">
+              <span>Unidad ${u.numero}</span>
+              <button class="btn" style="padding:4px 10px;font-size:11px" onclick="abrirModalActividad('${asig.id}', ${u.numero})">+ Actividad</button>
+            </div>
+            ${u.actividades.length === 0 ? '<div class="empty" style="padding:10px">Sin actividades</div>' : 
+              u.actividades.map(a => `
+                <div class="actividad">
+                  <div class="actividad-info">
+                    <div class="actividad-title">${a.titulo} <span class="badge badge-${a.tipo}">${a.tipo}</span></div>
+                    <div class="actividad-meta">📅 ${formatearFecha(a.fecha)}</div>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">
+                    <button class="estado estado-${a.estado}" onclick="ciclarEstado('${asig.id}',${u.numero},'${a.id}')">${labelEstado(a.estado)}</button>
+                    <button class="btn btn-danger" onclick="eliminarActividad('${asig.id}',${u.numero},'${a.id}')">×</button>
+                  </div>
+                </div>
+              `).join('')
+            }
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }).join('');
+}
+
+function labelEstado(e) {
+  return { pendiente: '⏳ Pendiente', proceso: '🔨 En proceso', entregado: '✅ Entregado' }[e];
+}
+
+function formatearFecha(f) {
+  if (!f) return 'Sin fecha';
+  return new Date(f + 'T00:00:00').toLocaleDateString('es-MX', { day:'numeric', month:'short' });
+}
+
+function abrirModalAsignatura() {
+  document.getElementById('asig-nombre').value = '';
+  document.getElementById('asig-color').value = '#004669';
+  document.getElementById('modal-asignatura').classList.add('active');
+}
+
+function guardarAsignatura() {
+  const nombre = document.getElementById('asig-nombre').value.trim();
+  const color = document.getElementById('asig-color').value;
+  if (!nombre) return alert('Escribe un nombre');
+  
+  data.asignaturas.push({
+    id: 'a' + Date.now(),
+    nombre, color,
+    unidades: [1,2,3,4].map(n => ({ numero: n, actividades: [] }))
+  });
+  guardar();
+  cerrarModal('modal-asignatura');
+}
+
+function eliminarAsignatura(id) {
+  if (!confirm('¿Eliminar esta asignatura y todas sus actividades?')) return;
+  data.asignaturas = data.asignaturas.filter(a => a.id !== id);
+  guardar();
+}
+
+function abrirModalActividad(asigId, unidadNum) {
+  document.getElementById('act-asig-id').value = asigId;
+  document.getElementById('act-unidad-num').value = unidadNum;
+  document.getElementById('act-titulo').value = '';
+  document.getElementById('act-tipo').value = 'foro';
+  document.getElementById('act-fecha').value = '';
+  document.getElementById('modal-actividad').classList.add('active');
+}
+
+function guardarActividad() {
+  const asigId = document.getElementById('act-asig-id').value;
+  const unidadNum = parseInt(document.getElementById('act-unidad-num').value);
+  const titulo = document.getElementById('act-titulo').value.trim();
+  const tipo = document.getElementById('act-tipo').value;
+  const fecha = document.getElementById('act-fecha').value;
+  if (!titulo) return alert('Escribe un título');
+  
+  const asig = data.asignaturas.find(a => a.id === asigId);
+  const unidad = asig.unidades.find(u => u.numero === unidadNum);
+  unidad.actividades.push({
+    id: 'act' + Date.now(),
+    titulo, tipo, fecha,
+    estado: 'pendiente'
+  });
+  guardar();
+  cerrarModal('modal-actividad');
+}
+
+function eliminarActividad(asigId, unidadNum, actId) {
+  if (!confirm('¿Eliminar actividad?')) return;
+  const asig = data.asignaturas.find(a => a.id === asigId);
+  const unidad = asig.unidades.find(u => u.numero === unidadNum);
+  unidad.actividades = unidad.actividades.filter(a => a.id !== actId);
+  guardar();
+}
+
+function ciclarEstado(asigId, unidadNum, actId) {
+  const asig = data.asignaturas.find(a => a.id === asigId);
+  const unidad = asig.unidades.find(u => u.numero === unidadNum);
+  const act = unidad.actividades.find(a => a.id === actId);
+  const orden = ['pendiente', 'proceso', 'entregado'];
+  act.estado = orden[(orden.indexOf(act.estado) + 1) % 3];
+  guardar();
+}
+
+function cerrarModal(id) {
+  document.getElementById(id).classList.remove('active');
+}
+
+render();
+</script>
+</body>
+</html>
